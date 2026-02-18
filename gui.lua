@@ -53,10 +53,13 @@ function Reputable:loadHTML( pageName )
 	print("Reputable loadHTML: Generated", string.len(main), "chars for", Reputable.tabOpen, "htmlObj.i =", htmlObj.i)
 	
 	local success, err = pcall(function()
-		-- Modern SimpleHTML - no html/body wrapper needed
-		Reputable.gui.html_main:SetText( main )
-		Reputable.gui.html_right:SetText( right )
-		Reputable.gui.html_tab1:SetText( tab1 )
+		-- Test: Try setting simple text first
+		Reputable.gui.html_main:SetText("TEST: This is simple text for " .. Reputable.tabOpen)
+		
+		-- Then try the actual HTML
+		-- Reputable.gui.html_main:SetText( main )
+		-- Reputable.gui.html_right:SetText( right )
+		-- Reputable.gui.html_tab1:SetText( tab1 )
 		
 		-- Force frames to update/show
 		Reputable.gui.html_main:Show()
@@ -68,6 +71,10 @@ function Reputable:loadHTML( pageName )
 		print("Reputable: Error setting HTML text:", err)
 	else
 		print("Reputable: SetText succeeded for", Reputable.tabOpen)
+		-- Diagnostic info
+		local frame = Reputable.gui.html_main
+		print("Reputable: html_main visible:", frame:IsVisible(), "shown:", frame:IsShown(), "width:", frame:GetWidth(), "height:", frame:GetHeight())
+		print("Reputable: html_main alpha:", frame:GetAlpha(), "strata:", frame:GetFrameStrata())
 	end
 end
 
