@@ -53,13 +53,23 @@ function Reputable:loadHTML( pageName )
 	print("Reputable loadHTML: Generated", string.len(main), "chars for", Reputable.tabOpen, "htmlObj.i =", htmlObj.i)
 	
 	local success, err = pcall(function()
-		-- Test: Try setting simple text first
-		Reputable.gui.html_main:SetText("TEST: This is simple text for " .. Reputable.tabOpen)
+		-- ScrollingMessageFrame uses AddMessage, not SetText
+		-- First clear any existing content
+		Reputable.gui.html_main:Clear()
 		
-		-- Then try the actual HTML
-		-- Reputable.gui.html_main:SetText( main )
-		-- Reputable.gui.html_right:SetText( right )
-		-- Reputable.gui.html_tab1:SetText( tab1 )
+		-- Strip HTML tags and add as plain text with WoW color codes
+		-- For now, just add the plain text
+		local plainText = main:gsub("<[^>]+>", "") -- Remove HTML tags
+		
+		-- Split by newlines and add each line
+		for line in plainText:gmatch("[^\r\n]+") do
+			if line and line ~= "" then
+				Reputable.gui.html_main:AddMessage(line)
+			end
+		end
+		
+		-- Scroll to top
+		Reputable.gui.html_main:ScrollToTop()
 		
 		-- Force frames to update/show
 		Reputable.gui.html_main:Show()
@@ -1003,24 +1013,21 @@ local function createGUI( page )
 	cont.scrollFrameMain:SetScrollChild( cont.main );
 	
 	for name, layerData in pairs ( htmlLayers ) do
-		Reputable.gui["html_" .. name] = CreateFrame( "SimpleHTML", "html_" .. name, Reputable.gui.main );
+		-- SimpleHTML appears broken in Anniversary servers - use ScrollingMessageFrame instead
+		Reputable.gui["html_" .. name] = CreateFrame( "ScrollingMessageFrame", "html_" .. name, Reputable.gui.main );
 		local layer = Reputable.gui["html_" .. name]
 		layer.y = 0
 		layer:SetWidth( Reputable.gui.main:GetWidth() - ( layerData.margin[1] + layerData.margin[2] ) );
+		layer:SetHeight( 200 ) -- Set explicit height for ScrollingMessageFrame
 		layer:SetPoint( "LEFT", Reputable.gui.main, "LEFT", layerData.margin[1], 0 );
 		layer:SetPoint( "RIGHT", Reputable.gui.main, "RIGHT", -layerData.margin[2], 0 );
 		layer:SetPoint( "TOP", Reputable.gui.main, "TOP" );
-		layer:SetPoint( "BOTTOM", Reputable.gui.main, "BOTTOM" );
-	--	layer:SetFont('Fonts\\FRIZQT__.TTF', 12);
-		pcall(function() layer:SetFont("p", STANDARD_TEXT_FONT, 12) end)
-		-- SetSpacing signature also changed - now requires textType as first parameter
-		if layer.SetSpacing then
-			pcall(function() layer:SetSpacing("p", 6) end)
-		end
+		-- Note: ScrollingMessageFrame displays text differently than SimpleHTML
+		layer:SetFontObject(GameFontNormal)
+		layer:SetJustifyH("LEFT")
+		layer:SetFading(false)
+		layer:SetMaxLines(1000)
 		layer.showItemTooltip = true
-		if layer.SetHyperlinksEnabled then
-			layer:SetHyperlinksEnabled(true)
-		end
 		layer:Show()
 		layer:SetScript("OnHyperlinkEnter", function(...) Reputable:OnHyperlinkEnter(...) end )
 		layer:SetScript("OnHyperlinkLeave", function() GameTooltip:Hide() Reputable.iconFrame:Hide() Reputable.iconFrame.heroic:Hide() end )
