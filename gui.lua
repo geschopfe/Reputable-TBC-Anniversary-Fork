@@ -796,8 +796,8 @@ local function makeDataForAllPages()
 	
 	--classicFactionPages
 	for questID in pairs ( Reputable.questInfo ) do
-		if Reputable.questIgnore[ questID ] then return end
-		local q = Reputable.questInfo[ questID ]
+		if not Reputable.questIgnore[ questID ] then
+			local q = Reputable.questInfo[ questID ]
 		local repIncrease = q[5][2]
 		if q[12] ~= 1 and q[6] > 0 then
 			if classicFactionPages[ q[5][1] ] then
@@ -821,6 +821,7 @@ local function makeDataForAllPages()
 				addQuestToHTML( Reputable.guiTabs[ "faction470" ].html, questID, repIncrease, nil, true )
 			end
 		end
+		end -- Close if not Reputable.questIgnore
 	end
 	for f in pairs( classicFactionPages ) do
 		if Reputable_Data[Reputable.profileKey].factions[f] and Reputable_Data[Reputable.profileKey].factions[f] >= 42000 then
@@ -1126,7 +1127,12 @@ local function minimapButtonClick( button )
 			Reputable:toggleGUI()
 		end
 	elseif button=="RightButton" then
-		InterfaceOptionsFrame_OpenToCategory(addonName);InterfaceOptionsFrame_OpenToCategory(addonName)
+		if InterfaceOptionsFrame_OpenToCategory then
+			InterfaceOptionsFrame_OpenToCategory(addonName)
+			InterfaceOptionsFrame_OpenToCategory(addonName)
+		elseif Settings and Settings.OpenToCategory then
+			Settings.OpenToCategory(addonName)
+		end
 	end
 end
 local function minimapButtonOver( self, tooltip )
