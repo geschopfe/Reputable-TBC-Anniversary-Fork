@@ -959,7 +959,9 @@ function Reputable:switchingZones()
 			if type(factionID) == 'table' then factionID = factionID[ playerFaction ] end
 			
 			--debug( Reputable.factionInfo[ factionID ].name )
-			Reputable:setWatchedFaction( factionID )
+			if Reputable.setWatchedFaction then
+				Reputable:setWatchedFaction( factionID )
+			end
 		end
 	end
 end
@@ -1123,7 +1125,9 @@ function Reputable:initiate()
 			Reputable:addonMessage()
 		end )
 		Reputable:initOptions()
-		Reputable:initMiniMap()
+		if Reputable.initMiniMap then
+			Reputable:initMiniMap()
+		end
 		for k,v in pairs( Reputable.instance ) do
 			if v.mapID then
 			--	local mapName = C_Map.GetAreaInfo( v.mapID )

@@ -874,12 +874,14 @@ local function createGUI( page )
 	cont.settingsBTN:SetWidth(80)
 	cont.settingsBTN:SetPoint("RIGHT", cont.closeBTN, "LEFT", 0, 0)
 	cont.settingsBTN:SetText( GAMEOPTIONS_MENU )
-	cont.settingsBTN:SetScript("OnClick", function(self)  cont:Hide();
-	if InterfaceOptionsFrame_OpenToCategory then
-    		InterfaceOptionsFrame_OpenToCategory(addonName)
-	elseif Settings and Settings.OpenToCategory then
-    		Settings.OpenToCategory(addonName)
-	end
+	cont.settingsBTN:SetScript("OnClick", function(self)
+		cont:Hide()
+		if InterfaceOptionsFrame_OpenToCategory then
+			InterfaceOptionsFrame_OpenToCategory(addonName)
+		elseif Settings and Settings.OpenToCategory then
+			Settings.OpenToCategory(addonName)
+		end
+	end)
 
 	cont.showCompletedQuests = CreateFrame("CheckButton", nil, cont, "UICheckButtonTemplate");
 	cont.showCompletedQuests:SetPoint("RIGHT", cont.settingsBTN, "LEFT", 0, -1);
