@@ -57,13 +57,22 @@ function Reputable:loadHTML( pageName )
 		-- First clear any existing content
 		Reputable.gui.html_main:Clear()
 		
-		-- Strip HTML tags and add as plain text with WoW color codes
-		-- For now, just add the plain text
-		local plainText = main:gsub("<[^>]+>", "") -- Remove HTML tags
+		-- Convert HTML tags to newlines and strip others
+		local plainText = main
+		-- Convert paragraph and heading tags to double newlines
+		plainText = plainText:gsub("</p>", "\n")
+		plainText = plainText:gsub("</h1>", "\n")
+		plainText = plainText:gsub("</h2>", "\n")
+		plainText = plainText:gsub("</h3>", "\n")
+		-- Convert br to newline
+		plainText = plainText:gsub("<br/>", "\n")
+		plainText = plainText:gsub("<br>", "\n")
+		-- Remove all remaining HTML tags
+		plainText = plainText:gsub("<[^>]+>", "")
 		
-		-- Split by newlines and add each line
-		for line in plainText:gmatch("[^\r\n]+") do
-			if line and line ~= "" then
+		-- Add each line separately
+		for line in plainText:gmatch("[^\n]+") do
+			if line and line:match("%S") then -- Only add non-empty lines
 				Reputable.gui.html_main:AddMessage(line)
 			end
 		end
