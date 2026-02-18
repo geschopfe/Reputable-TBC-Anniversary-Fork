@@ -49,7 +49,7 @@ function Reputable:loadHTML( pageName )
 		end
 	end
 	
-	debug("loadHTML: Generated", string.len(main), "characters of HTML for", Reputable.tabOpen)
+	print("Reputable loadHTML: Generated", string.len(main), "chars for", Reputable.tabOpen, "htmlObj.i =", htmlObj.i)
 	
 	local success, err = pcall(function()
 		Reputable.gui.html_main:SetText( main .. "</body></html>" )
@@ -360,7 +360,7 @@ end
 
 local function makeDataForAllPages()
 	
-	debug("makeDataForAllPages: Starting, Reputable.instanceZones has", #Reputable.instanceZones, "zones")
+	print("Reputable: makeDataForAllPages starting, instanceZones:", #Reputable.instanceZones)
 	
 	for _,htmlObj in pairs( Reputable.guiTabs ) do
 		if htmlObj.html then
@@ -373,6 +373,7 @@ local function makeDataForAllPages()
 	--	end
 	end
 	debug( "makeDataForAllPages() fired")
+	print("Reputable: makeDataForAllPages fired")
 	for _, zoneInfo in ipairs ( Reputable.instanceZones ) do
 		--Reputable.guiTabs[ zoneInfo.cat ].html
 		makeDungeonHTMLlist ( zoneInfo.cat, zoneInfo )
@@ -815,7 +816,7 @@ local function makeDataForAllPages()
 	for questID in pairs ( Reputable.questInfo ) do
 		questCount = questCount + 1
 	end
-	debug("makeDataForAllPages: Processing", questCount, "quests for faction pages")
+	print("Reputable: Processing", questCount, "quests for faction pages")
 	
 	for questID in pairs ( Reputable.questInfo ) do
 		if not Reputable.questIgnore[ questID ] then
