@@ -38,18 +38,32 @@ function Reputable:loadHTML( pageName )
 		local leftLine = "<br/>"
 		local rightLine = "<br/>"
 		local tabLine = "<br/>"
-		if htmlObj.main[i].tab then tabLine = htmlObj.main[i].text
-		else leftLine = htmlObj.main[i].text end
+		if htmlObj.main[i] and htmlObj.main[i].tab then tabLine = htmlObj.main[i].text
+		elseif htmlObj.main[i] then leftLine = htmlObj.main[i].text end
 		if htmlObj.right[i] and htmlObj.iRight >= i then rightLine = htmlObj.right[i] end
 		
-		main = main .. "<" .. htmlObj.main[i].tag .. ">" .. leftLine .. "</" .. htmlObj.main[i].tag .. ">"
-		right = right .. "<" .. htmlObj.main[i].tag .. " align='right'>" .. rightLine .. "</" .. htmlObj.main[i].tag .. ">"
-		tab1 = tab1 .. "<" .. htmlObj.main[i].tag .. ">" .. tabLine .. "</" .. htmlObj.main[i].tag .. ">"
+		if htmlObj.main[i] then
+			main = main .. "<" .. htmlObj.main[i].tag .. ">" .. leftLine .. "</" .. htmlObj.main[i].tag .. ">"
+			right = right .. "<" .. htmlObj.main[i].tag .. " align='right'>" .. rightLine .. "</" .. htmlObj.main[i].tag .. ">"
+			tab1 = tab1 .. "<" .. htmlObj.main[i].tag .. ">" .. tabLine .. "</" .. htmlObj.main[i].tag .. ">"
+		end
 	end
 	
-	Reputable.gui.html_main:SetText( main .. "</body></html>" )
-	Reputable.gui.html_right:SetText( right .. "</body></html>" )
-	Reputable.gui.html_tab1:SetText( tab1 .. "</body></html>" )
+	debug("loadHTML: Generated", string.len(main), "characters of HTML for", Reputable.tabOpen)
+	
+	local success, err = pcall(function()
+		Reputable.gui.html_main:SetText( main .. "</body></html>" )
+		Reputable.gui.html_right:SetText( right .. "</body></html>" )
+		Reputable.gui.html_tab1:SetText( tab1 .. "</body></html>" )
+	end)
+	
+	if not success then
+		print("Reputable: Error setting HTML text:", err)
+		-- Try alternative approach - set as plain text if HTML fails
+		if Reputable.gui.html_main.SetText then
+			Reputable.gui.html_main:SetText(main)
+		end
+	end
 end
 
 local function createSubTitle( frame, name, text )
@@ -345,6 +359,8 @@ local function addPlayerToDailiesPage( key, show )
 end
 
 local function makeDataForAllPages()
+	
+	debug("makeDataForAllPages: Starting, Reputable.instanceZones has", #Reputable.instanceZones, "zones")
 	
 	for _,htmlObj in pairs( Reputable.guiTabs ) do
 		if htmlObj.html then
@@ -795,6 +811,12 @@ local function makeDataForAllPages()
 	end -- End of dailies section check
 	
 	--classicFactionPages
+	local questCount = 0
+	for questID in pairs ( Reputable.questInfo ) do
+		questCount = questCount + 1
+	end
+	debug("makeDataForAllPages: Processing", questCount, "quests for faction pages")
+	
 	for questID in pairs ( Reputable.questInfo ) do
 		if not Reputable.questIgnore[ questID ] then
 			local q = Reputable.questInfo[ questID ]
@@ -983,6 +1005,10 @@ local function createGUI( page )
 			pcall(function() layer:SetSpacing("p", 6) end)
 		end
 		layer.showItemTooltip = true
+		if layer.SetHyperlinksEnabled then
+			layer:SetHyperlinksEnabled(true)
+		end
+		layer:Show()
 		layer:SetScript("OnHyperlinkEnter", function(...) Reputable:OnHyperlinkEnter(...) end )
 		layer:SetScript("OnHyperlinkLeave", function() GameTooltip:Hide() Reputable.iconFrame:Hide() Reputable.iconFrame.heroic:Hide() end )
 	--	layer:SetScript("OnHyperlinkClick", function(self, link, text, button) SetItemRef(link, text) Reputable:setFactionFromHyperLink( link ) end);
