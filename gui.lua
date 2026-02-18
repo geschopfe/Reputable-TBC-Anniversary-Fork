@@ -454,7 +454,7 @@ local function makeDataForAllPages()
 			end
 		end
 		addLineToHTML( dailiesPage, "p", "<br/>", nil, nil )
-	end -- End of dailies section check
+	end
 	
 	for _, v in ipairs ( Reputable.guiTabs ) do
 		if v.faction and Reputable.factionInfo[ v.faction ][ playerFaction ] ~= false then
@@ -792,6 +792,7 @@ local function makeDataForAllPages()
 	
 	addLineToHTML( dailiesPage, "p", "<br/>", nil, nil )
 	addLineToHTML( dailiesPage, "p", "<br/>", nil, nil )
+	end -- End of dailies section check
 	
 	--classicFactionPages
 	for questID in pairs ( Reputable.questInfo ) do
@@ -873,14 +874,12 @@ local function createGUI( page )
 	cont.settingsBTN:SetWidth(80)
 	cont.settingsBTN:SetPoint("RIGHT", cont.closeBTN, "LEFT", 0, 0)
 	cont.settingsBTN:SetText( GAMEOPTIONS_MENU )
-	cont.settingsBTN:SetScript("OnClick", function(self)
-		cont:Hide()
-		if InterfaceOptionsFrame_OpenToCategory then
-			InterfaceOptionsFrame_OpenToCategory(addonName)
-		elseif Settings and Settings.OpenToCategory then
-			Settings.OpenToCategory(addonName)
-		end
-	end)
+	cont.settingsBTN:SetScript("OnClick", function(self)  cont:Hide();
+	if InterfaceOptionsFrame_OpenToCategory then
+    		InterfaceOptionsFrame_OpenToCategory(addonName)
+	elseif Settings and Settings.OpenToCategory then
+    		Settings.OpenToCategory(addonName)
+	end
 
 	cont.showCompletedQuests = CreateFrame("CheckButton", nil, cont, "UICheckButtonTemplate");
 	cont.showCompletedQuests:SetPoint("RIGHT", cont.settingsBTN, "LEFT", 0, -1);
