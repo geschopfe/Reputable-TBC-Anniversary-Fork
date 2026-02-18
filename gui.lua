@@ -50,7 +50,8 @@ function Reputable:loadHTML( pageName )
 		end
 	end
 	
-	print("Reputable loadHTML: Generated", string.len(main), "chars for", Reputable.tabOpen, "htmlObj.i =", htmlObj.i)
+	print("Reputable loadHTML: main:", string.len(main), "chars, right:", string.len(right), "chars, tab1:", string.len(tab1), "chars")
+	print("Reputable loadHTML: htmlObj.i =", htmlObj.i)
 	
 	local success, err = pcall(function()
 		-- ScrollingMessageFrame uses AddMessage, not SetText
