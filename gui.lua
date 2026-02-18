@@ -57,11 +57,14 @@ function Reputable:loadHTML( pageName )
 		-- First clear any existing content
 		Reputable.gui.html_main:Clear()
 		
+		-- Process all content: main, right, and tab1
+		local allContent = main .. "\n" .. right .. "\n" .. tab1
+		
 		-- Convert HTML tags to newlines and strip others
-		local plainText = main
+		local plainText = allContent
 		-- Convert paragraph and heading tags to double newlines
 		plainText = plainText:gsub("</p>", "\n")
-		plainText = plainText:gsub("</h1>", "\n")
+		plainText = plainText:gsub("</h1>", "\n\n")
 		plainText = plainText:gsub("</h2>", "\n")
 		plainText = plainText:gsub("</h3>", "\n")
 		-- Convert br to newline
