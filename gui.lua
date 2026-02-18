@@ -58,12 +58,38 @@ function Reputable:loadHTML( pageName )
 		-- First clear any existing content
 		Reputable.gui.html_main:Clear()
 		
-		-- Process all content: main, right, and tab1
-		local allContent = main .. "\n" .. right .. "\n" .. tab1
+		-- The original addon had three layers:
+		-- - main: left-aligned primary content
+		-- - right: right-aligned metadata (locations, times)
+		-- - tab1: detailed quest/dungeon lists
+		
+		-- We need to process the raw data differently
+		-- Combine main text with right-side info, and include tab content
+		local combinedContent = ""
+		
+		for i = 1, htmlObj.i - 1 do
+			if htmlObj.main[i] then
+				local leftLine = htmlObj.main[i].text or ""
+				local rightLine = (htmlObj.right[i] and htmlObj.iRight >= i) and htmlObj.right[i] or ""
+				
+				-- If this is tab content (detailed info), add it
+				if htmlObj.main[i].tab then
+					combinedContent = combinedContent .. "<" .. htmlObj.main[i].tag .. ">" .. leftLine .. "</" .. htmlObj.main[i].tag .. ">"
+				else
+					-- Regular content - combine left and right
+					local line = "<" .. htmlObj.main[i].tag .. ">" .. leftLine
+					if rightLine and rightLine ~= "" then
+						line = line .. "  |  " .. rightLine  -- Separator between left and right content
+					end
+					line = line .. "</" .. htmlObj.main[i].tag .. ">"
+					combinedContent = combinedContent .. line
+				end
+			end
+		end
 		
 		-- Convert HTML tags to newlines and strip others
-		local plainText = allContent
-		-- Convert paragraph and heading tags to double newlines
+		local plainText = combinedContent
+		-- Convert paragraph and heading tags to newlines
 		plainText = plainText:gsub("</p>", "\n")
 		plainText = plainText:gsub("</h1>", "\n\n")
 		plainText = plainText:gsub("</h2>", "\n")
