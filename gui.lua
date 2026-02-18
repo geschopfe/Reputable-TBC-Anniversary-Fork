@@ -359,10 +359,10 @@ local function makeDataForAllPages()
 		--Reputable.guiTabs[ zoneInfo.cat ].html
 		makeDungeonHTMLlist ( zoneInfo.cat, zoneInfo )
 	end
-	if not Reputable.guiTabs[ "dailies" ] or not Reputable.guiTabs[ "dailies" ].html then
-    		return
-	end
-	local dailiesPage = Reputable.guiTabs[ "dailies" ].html
+	
+	-- Only process dailies section if the dailies tab exists
+	if Reputable.guiTabs[ "dailies" ] and Reputable.guiTabs[ "dailies" ].html then
+		local dailiesPage = Reputable.guiTabs[ "dailies" ].html
 	dailiesPage.dailyFactionHeader = {}
 
 	if GetDailyQuestsCompleted() >= GetMaxDailyQuests() then 
@@ -452,7 +452,7 @@ local function makeDataForAllPages()
 			end
 		end
 		addLineToHTML( dailiesPage, "p", "<br/>", nil, nil )
-	end
+	end -- End of dailies section check
 	
 	for _, v in ipairs ( Reputable.guiTabs ) do
 		if v.faction and Reputable.factionInfo[ v.faction ][ playerFaction ] ~= false then
