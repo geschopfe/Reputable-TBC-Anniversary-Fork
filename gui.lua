@@ -30,9 +30,10 @@ function Reputable:loadHTML( pageName )
 	--debug("Showing page", Reputable.tabOpen)
 
 	local htmlObj = Reputable.guiTabs[ Reputable.tabOpen ].html
-	local main = htmlObj.header
-	local right = "<html><body><h1><br/></h1><br/>"
-	local tab1 = "<html><body><h1><br/></h1><br/>"
+	-- Simplified HTML - modern SimpleHTML may not support html/body tags
+	local main = htmlObj.header or ""
+	local right = ""
+	local tab1 = ""
 
 	for i = 1, htmlObj.i - 1 do
 		local leftLine = "<br/>"
@@ -52,17 +53,21 @@ function Reputable:loadHTML( pageName )
 	print("Reputable loadHTML: Generated", string.len(main), "chars for", Reputable.tabOpen, "htmlObj.i =", htmlObj.i)
 	
 	local success, err = pcall(function()
-		Reputable.gui.html_main:SetText( main .. "</body></html>" )
-		Reputable.gui.html_right:SetText( right .. "</body></html>" )
-		Reputable.gui.html_tab1:SetText( tab1 .. "</body></html>" )
+		-- Modern SimpleHTML - no html/body wrapper needed
+		Reputable.gui.html_main:SetText( main )
+		Reputable.gui.html_right:SetText( right )
+		Reputable.gui.html_tab1:SetText( tab1 )
+		
+		-- Force frames to update/show
+		Reputable.gui.html_main:Show()
+		Reputable.gui.html_right:Show()
+		Reputable.gui.html_tab1:Show()
 	end)
 	
 	if not success then
 		print("Reputable: Error setting HTML text:", err)
-		-- Try alternative approach - set as plain text if HTML fails
-		if Reputable.gui.html_main.SetText then
-			Reputable.gui.html_main:SetText(main)
-		end
+	else
+		print("Reputable: SetText succeeded for", Reputable.tabOpen)
 	end
 end
 
@@ -478,7 +483,7 @@ local function makeDataForAllPages()
 			local reputationString = Reputable:getRepString( Reputable_Data[Reputable.profileKey].factions[v.faction] )
 			local title = REPUTATION .. " " .. Reputable:createLink( "faction", v.faction, nil, nil, nil, nil ) .. " " .. reputationString
 			local factionPage = Reputable.guiTabs[ v.name ].html
-			factionPage.header = "<html><body><h1 align='center'>" ..title.. "</h1><br/>"
+			factionPage.header = "<h1 align='center'>" ..title.. "</h1><br/>"
 		--	local label = Reputable.guiTabs[ Reputable.guiTabs[ v.name ].num ].label
 			
 			if Reputable_Data[Reputable.profileKey].factions[v.faction] and Reputable_Data[Reputable.profileKey].factions[v.faction] >= 42000 then
@@ -608,7 +613,7 @@ local function makeDataForAllPages()
 		if attunementComplete then
 			local label = Reputable.guiTabs[ Reputable.guiTabs[ pageName ].num ].label
 			Reputable.gui.menu[ "menuBTN_" .. pageName ]:SetText("|cff00FF00"..label..Reputable:icons( 'tick' ))
-			page.header = "<html><body><h1 align='center'>" ..label.. " (|cff00FF00"..COMPLETE.."|r)</h1><br/>"
+			page.header = "<h1 align='center'>" ..label.. " (|cff00FF00"..COMPLETE.."|r)</h1><br/>"
 		end
 		if not attunementComplete or Reputable_Data.global.guiShowCompletedQuests then
 			if data.requirements then
@@ -1048,7 +1053,7 @@ local function createGUI( page )
 				html = {
 					name = v.name,
 					i = 1,
-					header = "<html><body><h1 align='center'>" .. title .. "</h1><br/>",
+					header = "<h1 align='center'>" .. title .. "</h1><br/>",
 					main = {},
 					tab1 = {},
 					right = {},
