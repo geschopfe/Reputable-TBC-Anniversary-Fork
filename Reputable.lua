@@ -25,6 +25,8 @@ local rewardItemCache = { list = { } }
 local waitingForData = {}
 local initiated = false;
 
+-- Compatibility wrapper for GetAddOnMetadata (renamed to C_AddOns.GetAddOnMetadata in newer versions)
+local GetAddOnMetadata = GetAddOnMetadata or (C_AddOns and C_AddOns.GetAddOnMetadata)
 local version = GetAddOnMetadata(addonName, "Version") or 9999;
 
 Reputable.debug = function ( text, ... )
