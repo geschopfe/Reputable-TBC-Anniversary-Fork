@@ -58,8 +58,9 @@ function Reputable:loadHTML( pageName )
 	for _, i in ipairs(itemsToCheck) do
 		if i > 0 and i < htmlObj.i and htmlObj.main[i] then
 			local text = htmlObj.main[i].text or ""
+			local textLen = string.len(text)
 			local preview = string.sub(text, 1, 60):gsub("\n", " ")
-			print("  Item", i, "tab:", tostring(htmlObj.main[i].tab), "text:", preview)
+			print("  Item", i, "tab:", tostring(htmlObj.main[i].tab), "textLen:", textLen, "text:", preview)
 		end
 	end
 	
@@ -68,8 +69,9 @@ function Reputable:loadHTML( pageName )
 		-- First clear any existing content
 		Reputable.gui.html_main:Clear()
 		
-		-- Build complete content - the issue is that when tab=true, 
-		-- the text IS in htmlObj.main[i].text but we need to check the tab flag
+		-- The key insight: when tab=true, the text IS in htmlObj.main[i].text
+		-- It just wasn't being included in the "main" string, only in "tab1"
+		-- We need to include ALL items, whether tab is true or false
 		local allLines = {}
 		
 		for i = 1, htmlObj.i - 1 do
@@ -78,20 +80,24 @@ function Reputable:loadHTML( pageName )
 				local tag = htmlObj.main[i].tag or "p"
 				local isTab = htmlObj.main[i].tab
 				
-				-- Don't skip based on text being empty - check if it's actually meaningful content
-				-- The original logic was: if tab, use text; else use text for left side
+				-- Include ALL text, whether it's tab content or not
 				if text and text ~= "" then
-					table.insert(allLines, "<" .. tag .. ">" .. text .. "</" .. tag .. ">")
-				end
-				
-				-- Also add right-side content if exists and this isn't tab content
-				if not isTab and htmlObj.right[i] and htmlObj.iRight >= i and htmlObj.right[i] ~= "" then
-					table.insert(allLines, "<p>  → " .. htmlObj.right[i] .. "</p>")
+					-- For tab content, maybe indent it
+					if isTab then
+						table.insert(allLines, "<" .. tag .. ">  " .. text .. "</" .. tag .. ">")
+					else
+						table.insert(allLines, "<" .. tag .. ">" .. text .. "</" .. tag .. ">")
+						
+						-- Add right-side content if exists for non-tab items
+						if htmlObj.right[i] and htmlObj.iRight >= i and htmlObj.right[i] ~= "" then
+							table.insert(allLines, "<p>    → " .. htmlObj.right[i] .. "</p>")
+						end
+					end
 				end
 			end
 		end
 		
-		print("Reputable: Processed", #allLines, "lines of content")
+		print("Reputable: Processed", #allLines, "content items")
 		
 		-- Combine all lines
 		local combinedContent = table.concat(allLines, "")
