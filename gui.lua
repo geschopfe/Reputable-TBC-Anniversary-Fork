@@ -53,10 +53,13 @@ function Reputable:loadHTML( pageName )
 	print("Reputable loadHTML: main:", string.len(main), "chars, right:", string.len(right), "chars, tab1:", string.len(tab1), "chars")
 	print("Reputable loadHTML: htmlObj.i =", htmlObj.i)
 	
-	-- Debug: Check first few items
-	for i = 1, math.min(5, htmlObj.i - 1) do
-		if htmlObj.main[i] then
-			print("  Item", i, "text:", string.sub(htmlObj.main[i].text or "", 1, 50), "tab:", htmlObj.main[i].tab)
+	-- Debug: Check items throughout the array
+	local itemsToCheck = {1, 2, 3, 10, 20, 30, htmlObj.i - 1}
+	for _, i in ipairs(itemsToCheck) do
+		if i > 0 and i < htmlObj.i and htmlObj.main[i] then
+			local text = htmlObj.main[i].text or ""
+			local preview = string.sub(text, 1, 60):gsub("\n", " ")
+			print("  Item", i, "tab:", tostring(htmlObj.main[i].tab), "text:", preview)
 		end
 	end
 	
@@ -65,25 +68,30 @@ function Reputable:loadHTML( pageName )
 		-- First clear any existing content
 		Reputable.gui.html_main:Clear()
 		
-		-- Build complete content from all three sources
+		-- Build complete content - the issue is that when tab=true, 
+		-- the text IS in htmlObj.main[i].text but we need to check the tab flag
 		local allLines = {}
 		
 		for i = 1, htmlObj.i - 1 do
 			if htmlObj.main[i] then
 				local text = htmlObj.main[i].text or ""
 				local tag = htmlObj.main[i].tag or "p"
+				local isTab = htmlObj.main[i].tab
 				
-				-- Add the main text
-				if text and text ~= "" and text ~= "<br/>" then
+				-- Don't skip based on text being empty - check if it's actually meaningful content
+				-- The original logic was: if tab, use text; else use text for left side
+				if text and text ~= "" then
 					table.insert(allLines, "<" .. tag .. ">" .. text .. "</" .. tag .. ">")
 				end
 				
-				-- Add right-side content if exists
-				if htmlObj.right[i] and htmlObj.iRight >= i and htmlObj.right[i] ~= "" then
+				-- Also add right-side content if exists and this isn't tab content
+				if not isTab and htmlObj.right[i] and htmlObj.iRight >= i and htmlObj.right[i] ~= "" then
 					table.insert(allLines, "<p>  → " .. htmlObj.right[i] .. "</p>")
 				end
 			end
 		end
+		
+		print("Reputable: Processed", #allLines, "lines of content")
 		
 		-- Combine all lines
 		local combinedContent = table.concat(allLines, "")
@@ -99,11 +107,15 @@ function Reputable:loadHTML( pageName )
 		plainText = plainText:gsub("<[^>]+>", "")
 		
 		-- Add each line separately
+		local lineCount = 0
 		for line in plainText:gmatch("[^\n]+") do
 			if line and line:match("%S") then
 				Reputable.gui.html_main:AddMessage(line)
+				lineCount = lineCount + 1
 			end
 		end
+		
+		print("Reputable: Added", lineCount, "lines to display")
 		
 		-- Scroll to top
 		Reputable.gui.html_main:ScrollToTop()
