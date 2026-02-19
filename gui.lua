@@ -53,56 +53,54 @@ function Reputable:loadHTML( pageName )
 	print("Reputable loadHTML: main:", string.len(main), "chars, right:", string.len(right), "chars, tab1:", string.len(tab1), "chars")
 	print("Reputable loadHTML: htmlObj.i =", htmlObj.i)
 	
+	-- Debug: Check first few items
+	for i = 1, math.min(5, htmlObj.i - 1) do
+		if htmlObj.main[i] then
+			print("  Item", i, "text:", string.sub(htmlObj.main[i].text or "", 1, 50), "tab:", htmlObj.main[i].tab)
+		end
+	end
+	
 	local success, err = pcall(function()
 		-- ScrollingMessageFrame uses AddMessage, not SetText
 		-- First clear any existing content
 		Reputable.gui.html_main:Clear()
 		
-		-- The original addon had three layers:
-		-- - main: left-aligned primary content
-		-- - right: right-aligned metadata (locations, times)
-		-- - tab1: detailed quest/dungeon lists
-		
-		-- We need to process the raw data differently
-		-- Combine main text with right-side info, and include tab content
-		local combinedContent = ""
+		-- Build complete content from all three sources
+		local allLines = {}
 		
 		for i = 1, htmlObj.i - 1 do
 			if htmlObj.main[i] then
-				local leftLine = htmlObj.main[i].text or ""
-				local rightLine = (htmlObj.right[i] and htmlObj.iRight >= i) and htmlObj.right[i] or ""
+				local text = htmlObj.main[i].text or ""
+				local tag = htmlObj.main[i].tag or "p"
 				
-				-- If this is tab content (detailed info), add it
-				if htmlObj.main[i].tab then
-					combinedContent = combinedContent .. "<" .. htmlObj.main[i].tag .. ">" .. leftLine .. "</" .. htmlObj.main[i].tag .. ">"
-				else
-					-- Regular content - combine left and right
-					local line = "<" .. htmlObj.main[i].tag .. ">" .. leftLine
-					if rightLine and rightLine ~= "" then
-						line = line .. "  |  " .. rightLine  -- Separator between left and right content
-					end
-					line = line .. "</" .. htmlObj.main[i].tag .. ">"
-					combinedContent = combinedContent .. line
+				-- Add the main text
+				if text and text ~= "" and text ~= "<br/>" then
+					table.insert(allLines, "<" .. tag .. ">" .. text .. "</" .. tag .. ">")
+				end
+				
+				-- Add right-side content if exists
+				if htmlObj.right[i] and htmlObj.iRight >= i and htmlObj.right[i] ~= "" then
+					table.insert(allLines, "<p>  → " .. htmlObj.right[i] .. "</p>")
 				end
 			end
 		end
 		
+		-- Combine all lines
+		local combinedContent = table.concat(allLines, "")
+		
 		-- Convert HTML tags to newlines and strip others
 		local plainText = combinedContent
-		-- Convert paragraph and heading tags to newlines
 		plainText = plainText:gsub("</p>", "\n")
 		plainText = plainText:gsub("</h1>", "\n\n")
 		plainText = plainText:gsub("</h2>", "\n")
 		plainText = plainText:gsub("</h3>", "\n")
-		-- Convert br to newline
 		plainText = plainText:gsub("<br/>", "\n")
 		plainText = plainText:gsub("<br>", "\n")
-		-- Remove all remaining HTML tags
 		plainText = plainText:gsub("<[^>]+>", "")
 		
 		-- Add each line separately
 		for line in plainText:gmatch("[^\n]+") do
-			if line and line:match("%S") then -- Only add non-empty lines
+			if line and line:match("%S") then
 				Reputable.gui.html_main:AddMessage(line)
 			end
 		end
