@@ -863,8 +863,18 @@ Reputable:SetScript("OnEvent", function (self, event, ...)
 			--	debug( GetGossipAvailableQuests() )
 				local _, _, _, _, _, npcID, _ = strsplit("-",guid);
 				if npcID == "24370" or npcID == "24369" or npcID == "24393" or npcID == "15351" or npcID == "15350" then
-					local questName = GetGossipAvailableQuests()
-					if Reputable.dailyInfoNames[ questName ] then
+					-- GetGossipAvailableQuests replaced with C_GossipInfo.GetAvailableQuests in newer versions
+					local questName
+					if GetGossipAvailableQuests then
+						questName = GetGossipAvailableQuests()
+					elseif C_GossipInfo and C_GossipInfo.GetAvailableQuests then
+						local quests = C_GossipInfo.GetAvailableQuests()
+						if quests and quests[1] then
+							questName = quests[1].title or quests[1].name
+						end
+					end
+					
+					if questName and Reputable.dailyInfoNames[ questName ] then
 						local resetTime = GetQuestResetTime()
 						local questID = Reputable.dailyInfoNames[ questName ]
 						
