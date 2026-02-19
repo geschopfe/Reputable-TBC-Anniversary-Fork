@@ -53,15 +53,11 @@ function Reputable:loadHTML( pageName )
 	print("Reputable loadHTML: main:", string.len(main), "chars, right:", string.len(right), "chars, tab1:", string.len(tab1), "chars")
 	print("Reputable loadHTML: htmlObj.i =", htmlObj.i)
 	
-	-- Debug: Check items throughout the array
-	local itemsToCheck = {1, 2, 3, 10, 20, 30, htmlObj.i - 1}
-	for _, i in ipairs(itemsToCheck) do
-		if i > 0 and i < htmlObj.i and htmlObj.main[i] then
-			local text = htmlObj.main[i].text or ""
-			local textLen = string.len(text)
-			local preview = string.sub(text, 1, 60):gsub("\n", " ")
-			print("  Item", i, "tab:", tostring(htmlObj.main[i].tab), "textLen:", textLen, "text:", preview)
-		end
+	-- Debug: Check items throughout the array and show raw content
+	if htmlObj.main[2] and htmlObj.main[2].tab then
+		local text = htmlObj.main[2].text or ""
+		print("  Item 2 full text (first 200 chars):", string.sub(text, 1, 200))
+		print("  Item 2 byte values:", string.byte(text, 1, 20))
 	end
 	
 	local success, err = pcall(function()
