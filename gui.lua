@@ -84,8 +84,6 @@ function Reputable:loadHTML( pageName )
 			end
 		end
 		
-		print("Reputable: Processed", #allLines, "content items")
-		
 		-- Combine all lines
 		local combinedContent = table.concat(allLines, "")
 		
@@ -100,15 +98,11 @@ function Reputable:loadHTML( pageName )
 		plainText = plainText:gsub("<[^>]+>", "")
 		
 		-- Add each line in normal order
-		local lineCount = 0
 		for line in plainText:gmatch("[^\n]+") do
 			if line and line:match("%S") then
 				Reputable.gui.html_main:AddMessage(line)
-				lineCount = lineCount + 1
 			end
 		end
-		
-		print("Reputable: Displayed", lineCount, "lines")
 		
 		-- Scroll the parent scroll frame to top so content is visible
 		if Reputable.gui.scrollFrameMain then
@@ -122,13 +116,7 @@ function Reputable:loadHTML( pageName )
 	end)
 	
 	if not success then
-		print("Reputable: Error setting HTML text:", err)
-	else
-		print("Reputable: SetText succeeded for", Reputable.tabOpen)
-		-- Diagnostic info
-		local frame = Reputable.gui.html_main
-		print("Reputable: html_main visible:", frame:IsVisible(), "shown:", frame:IsShown(), "width:", frame:GetWidth(), "height:", frame:GetHeight())
-		print("Reputable: html_main alpha:", frame:GetAlpha(), "strata:", frame:GetFrameStrata())
+		print("Reputable: Error loading content:", err)
 	end
 end
 
@@ -426,8 +414,6 @@ end
 
 local function makeDataForAllPages()
 	
-	print("Reputable: makeDataForAllPages starting, instanceZones:", #Reputable.instanceZones)
-	
 	for _,htmlObj in pairs( Reputable.guiTabs ) do
 		if htmlObj.html then
 			htmlObj.html.i = 1
@@ -439,7 +425,6 @@ local function makeDataForAllPages()
 	--	end
 	end
 	debug( "makeDataForAllPages() fired")
-	print("Reputable: makeDataForAllPages fired")
 	for _, zoneInfo in ipairs ( Reputable.instanceZones ) do
 		--Reputable.guiTabs[ zoneInfo.cat ].html
 		makeDungeonHTMLlist ( zoneInfo.cat, zoneInfo )
@@ -878,12 +863,6 @@ local function makeDataForAllPages()
 	end -- End of dailies section check
 	
 	--classicFactionPages
-	local questCount = 0
-	for questID in pairs ( Reputable.questInfo ) do
-		questCount = questCount + 1
-	end
-	print("Reputable: Processing", questCount, "quests for faction pages")
-	
 	for questID in pairs ( Reputable.questInfo ) do
 		if not Reputable.questIgnore[ questID ] then
 			local q = Reputable.questInfo[ questID ]

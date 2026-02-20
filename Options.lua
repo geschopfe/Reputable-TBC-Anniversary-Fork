@@ -65,8 +65,6 @@ local function buildOptions()
 		
 		local o = oc.scrollChild
 		
-		print("Reputable: Building options panel")
-		
 		createSubTitle( o, "general", GENERAL_LABEL .. ":" )
 		addCheckButton( "mmShow", "Show Reputable's MiniMap icon", "", Reputable_Data.global, "mmShow", function() config:toggleMiniMap() end )
 		addCheckButton( "ldbAuto", "Automatically watch last faction change", "For LDB and Blizzards Reputation Bar", Reputable_Data.global, "ldbAuto" )
@@ -147,11 +145,9 @@ local function buildOptions()
 end
 
 function config:initOptions()
-	print("Reputable: initOptions called")
 	optionsPanel = CreateFrame("FRAME")
 	optionsPanel.name = addonName
 	optionsPanel.refresh = function( self ) 
-		print("Reputable: options refresh called")
 		buildOptions() 
 	end
 	
@@ -160,16 +156,10 @@ function config:initOptions()
 	
 	-- Compatibility with both old and new interface options API
 	if InterfaceOptions_AddCategory then
-		print("Reputable: Using old InterfaceOptions_AddCategory")
 		InterfaceOptions_AddCategory(optionsPanel)
 	elseif Settings and Settings.RegisterCanvasLayoutCategory then
-		print("Reputable: Using new Settings API")
 		local category = Settings.RegisterCanvasLayoutCategory(optionsPanel, addonName)
 		category.ID = addonName
 		Settings.RegisterAddOnCategory(category)
-	else
-		print("Reputable: ERROR - No options registration API found!")
 	end
-	
-	print("Reputable: Options panel registered")
 end
