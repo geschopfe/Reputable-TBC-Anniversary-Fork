@@ -60,11 +60,13 @@ local function buildOptions()
 
 		oc.scrollChild = CreateFrame( "Frame", "$parent_ScrollChild", oc.scrollFrame );
 		oc.scrollChild:SetWidth( oc.scrollFrame:GetWidth() );
-		oc.scrollChild:SetAllPoints( oc.scrollFrame );
+		oc.scrollChild:SetHeight( 800 ); -- Set explicit height for content
 		oc.scrollFrame:SetScrollChild( oc.scrollChild );
 		
 		local o = oc.scrollChild
-				
+		
+		print("Reputable: Building options panel")
+		
 		createSubTitle( o, "general", GENERAL_LABEL .. ":" )
 		addCheckButton( "mmShow", "Show Reputable's MiniMap icon", "", Reputable_Data.global, "mmShow", function() config:toggleMiniMap() end )
 		addCheckButton( "ldbAuto", "Automatically watch last faction change", "For LDB and Blizzards Reputation Bar", Reputable_Data.global, "ldbAuto" )
