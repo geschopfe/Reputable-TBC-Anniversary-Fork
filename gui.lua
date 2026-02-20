@@ -99,21 +99,26 @@ function Reputable:loadHTML( pageName )
 		plainText = plainText:gsub("<br>", "\n")
 		plainText = plainText:gsub("<[^>]+>", "")
 		
-		-- Add each line separately
+		-- Add each line separately with better formatting
 		local lineCount = 0
-		Reputable.gui.html_main:AddMessage("=== START OF CONTENT ===")
 		for line in plainText:gmatch("[^\n]+") do
 			if line and line:match("%S") then
-				Reputable.gui.html_main:AddMessage(line)
+				-- Add some visual hierarchy - indent quest lines slightly
+				if line:match("^%s*%[") or line:match("^%s*√") then
+					-- Quest line - add small indent
+					Reputable.gui.html_main:AddMessage("  " .. line)
+				else
+					-- Header or section
+					Reputable.gui.html_main:AddMessage(line)
+				end
 				lineCount = lineCount + 1
 			end
 		end
-		Reputable.gui.html_main:AddMessage("=== END OF CONTENT (" .. lineCount .. " lines) ===")
 		
-		print("Reputable: Added", lineCount, "lines to display")
+		print("Reputable: Displayed", lineCount, "lines")
 		
-		-- Don't scroll yet, let's see what's visible
-		-- Reputable.gui.html_main:ScrollToTop()
+		-- Scroll to top to show the beginning
+		Reputable.gui.html_main:ScrollToTop()
 		
 		-- Force frames to update/show
 		Reputable.gui.html_main:Show()
@@ -1062,16 +1067,16 @@ local function createGUI( page )
 		local layer = Reputable.gui["html_" .. name]
 		layer.y = 0
 		layer:SetWidth( Reputable.gui.main:GetWidth() - ( layerData.margin[1] + layerData.margin[2] ) );
-		layer:SetHeight( 2000 ) -- Increase height significantly to show more content
+		layer:SetHeight( 600 ) -- Reasonable height for scrolling
 		layer:SetPoint( "LEFT", Reputable.gui.main, "LEFT", layerData.margin[1], 0 );
 		layer:SetPoint( "RIGHT", Reputable.gui.main, "RIGHT", -layerData.margin[2], 0 );
 		layer:SetPoint( "TOP", Reputable.gui.main, "TOP" );
 		-- Note: ScrollingMessageFrame displays text differently than SimpleHTML
-		layer:SetFontObject(GameFontNormal)
+		layer:SetFontObject(GameFontNormalSmall) -- Use smaller font to fit more
 		layer:SetJustifyH("LEFT")
 		layer:SetFading(false)
-		layer:SetMaxLines(500) -- Increase max lines
-		layer:SetInsertMode("TOP") -- Add new lines at the top
+		layer:SetMaxLines(500)
+		layer:SetInsertMode("BOTTOM") -- Add new lines at bottom, scroll to top to see beginning
 		layer.showItemTooltip = true
 		layer:Show()
 		layer:SetScript("OnHyperlinkEnter", function(...) Reputable:OnHyperlinkEnter(...) end )
