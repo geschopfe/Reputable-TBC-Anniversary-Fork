@@ -1,12 +1,14 @@
-## Interface: 20502
+## Interface: 20505
 ## Title: Reputable
-## Author: Remulos' Revenga
-## Notes: Reputation enhancements and more!
-## Version: 1.29-bcc
+## Author: Remulos' Revenga (Original), TBC Anniversary Fork
+## Notes: Reputation enhancements and more! [UNOFFICIAL FORK for TBC Anniversary]
+## Version: 2.00-anniversary
 ## SavedVariables: Reputable_Data
 
-## X-Curse-Project-ID: 429955
-## X-WoWI-ID: 26061
+## X-Original-Curse-Project-ID: 429955
+## X-Original-WoWI-ID: 26061
+## X-Fork-Date: 2026-02-20
+## X-Original-Author: SaltySuggestions (Remulos' Revenga)
 
 embeds.xml
 Reputable.lua

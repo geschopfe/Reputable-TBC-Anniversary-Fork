@@ -1,3 +1,48 @@
+20 Feb 26
+- Build 2.00 (TBC Anniversary Edition - UNOFFICIAL FORK)
+	* Major compatibility update for WoW TBC Anniversary servers (2026)
+	* This is an unofficial fork adapted from v1.29-bcc by SaltySuggestions
+	* WARNING: Not extensively tested - expect bugs and issues
+	
+	BREAKING CHANGES:
+	* Replaced SimpleHTML widgets with ScrollingMessageFrame (SimpleHTML is broken in Anniversary)
+	* Hyperlinks no longer work - quest/item names display as plain text only
+	* Lost HTML formatting - content displays as plain text with basic formatting
+	* Must scroll down in main window to see quest lists (doesn't auto-scroll to top)
+	
+	API COMPATIBILITY FIXES:
+	* CreateFontString - Updated signature to include drawLayer parameter
+	* GetAddOnMetadata → C_AddOns.GetAddOnMetadata
+	* InterfaceOptions API → Settings.RegisterCanvasLayoutCategory
+	* GetGossipAvailableQuests → C_GossipInfo.GetAvailableQuests
+	* SetMinResize → SetResizeBounds
+	* SetFont/SetSpacing - Updated signatures for SimpleHTML compatibility
+	* Added safety checks for removed UI elements (ReputationWatchBar, MainMenuExpBar, etc.)
+	* Removed LEARNED_SPELL_IN_TAB event (no longer exists)
+	
+	BUG FIXES:
+	* Fixed early return bug that prevented faction pages from populating
+	* Added safety checks for cross-file function dependencies
+	* Fixed dailies tab conditional wrapping
+	* Fixed Options menu not displaying content
+	
+	WHAT STILL WORKS:
+	✓ Main window and all menus functional
+	✓ Quest lists with reputation gains
+	✓ Dungeon tracking with icons
+	✓ Daily quest tracking and reset times
+	✓ Completed quest filtering
+	✓ Minimap button and tooltips
+	✓ Options menu fully functional
+	✓ Color coding for reputation levels
+	✓ World event tracking
+	
+	For more details, see README.md
+
+================================================================================
+ORIGINAL ADDON CHANGELOG (v1.00 - v1.29-bcc)
+================================================================================
+
 21 Sep 21
 - Build 1.29 (BCC)
 	* Temporarily disabled feature: linking of item to show it's rewards - until I find a better way
