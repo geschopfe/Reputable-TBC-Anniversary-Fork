@@ -100,12 +100,20 @@ function Reputable:loadHTML( pageName )
 		plainText = plainText:gsub("<[^>]+>", "")
 		
 		-- Add each line separately
+		-- Since InsertMode is TOP, we need to add lines in REVERSE order
+		-- so they appear in the correct order (first line at top)
 		local lineCount = 0
+		local lines = {}
 		for line in plainText:gmatch("[^\n]+") do
 			if line and line:match("%S") then
-				Reputable.gui.html_main:AddMessage(line)
-				lineCount = lineCount + 1
+				table.insert(lines, line)
 			end
+		end
+		
+		-- Add in reverse order
+		for i = #lines, 1, -1 do
+			Reputable.gui.html_main:AddMessage(lines[i])
+			lineCount = lineCount + 1
 		end
 		
 		print("Reputable: Displayed", lineCount, "lines")
