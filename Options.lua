@@ -147,15 +147,29 @@ local function buildOptions()
 end
 
 function config:initOptions()
+	print("Reputable: initOptions called")
 	optionsPanel = CreateFrame("FRAME")
 	optionsPanel.name = addonName
-	optionsPanel.refresh = function( self ) buildOptions() end
+	optionsPanel.refresh = function( self ) 
+		print("Reputable: options refresh called")
+		buildOptions() 
+	end
+	
+	-- Build options immediately for new API
+	buildOptions()
 	
 	-- Compatibility with both old and new interface options API
 	if InterfaceOptions_AddCategory then
+		print("Reputable: Using old InterfaceOptions_AddCategory")
 		InterfaceOptions_AddCategory(optionsPanel)
 	elseif Settings and Settings.RegisterCanvasLayoutCategory then
+		print("Reputable: Using new Settings API")
 		local category = Settings.RegisterCanvasLayoutCategory(optionsPanel, addonName)
+		category.ID = addonName
 		Settings.RegisterAddOnCategory(category)
+	else
+		print("Reputable: ERROR - No options registration API found!")
 	end
+	
+	print("Reputable: Options panel registered")
 end
