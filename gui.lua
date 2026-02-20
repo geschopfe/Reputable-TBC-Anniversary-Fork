@@ -50,15 +50,6 @@ function Reputable:loadHTML( pageName )
 		end
 	end
 	
-	print("Reputable loadHTML: main:", string.len(main), "chars, right:", string.len(right), "chars, tab1:", string.len(tab1), "chars")
-	print("Reputable loadHTML: htmlObj.i =", htmlObj.i)
-	
-	-- Debug: Check items throughout the array and show raw content
-	if htmlObj.main[2] and htmlObj.main[2].tab then
-		local text = htmlObj.main[2].text or ""
-		print("  Item 2 full text (first 200 chars):", string.sub(text, 1, 200))
-		print("  Item 2 byte values:", string.byte(text, 1, 20))
-	end
 	
 	local success, err = pcall(function()
 		-- ScrollingMessageFrame uses AddMessage, not SetText
@@ -110,17 +101,19 @@ function Reputable:loadHTML( pageName )
 		
 		-- Add each line separately
 		local lineCount = 0
+		Reputable.gui.html_main:AddMessage("=== START OF CONTENT ===")
 		for line in plainText:gmatch("[^\n]+") do
 			if line and line:match("%S") then
 				Reputable.gui.html_main:AddMessage(line)
 				lineCount = lineCount + 1
 			end
 		end
+		Reputable.gui.html_main:AddMessage("=== END OF CONTENT (" .. lineCount .. " lines) ===")
 		
 		print("Reputable: Added", lineCount, "lines to display")
 		
-		-- Scroll to top
-		Reputable.gui.html_main:ScrollToTop()
+		-- Don't scroll yet, let's see what's visible
+		-- Reputable.gui.html_main:ScrollToTop()
 		
 		-- Force frames to update/show
 		Reputable.gui.html_main:Show()
@@ -1069,7 +1062,7 @@ local function createGUI( page )
 		local layer = Reputable.gui["html_" .. name]
 		layer.y = 0
 		layer:SetWidth( Reputable.gui.main:GetWidth() - ( layerData.margin[1] + layerData.margin[2] ) );
-		layer:SetHeight( 200 ) -- Set explicit height for ScrollingMessageFrame
+		layer:SetHeight( 2000 ) -- Increase height significantly to show more content
 		layer:SetPoint( "LEFT", Reputable.gui.main, "LEFT", layerData.margin[1], 0 );
 		layer:SetPoint( "RIGHT", Reputable.gui.main, "RIGHT", -layerData.margin[2], 0 );
 		layer:SetPoint( "TOP", Reputable.gui.main, "TOP" );
@@ -1077,7 +1070,8 @@ local function createGUI( page )
 		layer:SetFontObject(GameFontNormal)
 		layer:SetJustifyH("LEFT")
 		layer:SetFading(false)
-		layer:SetMaxLines(1000)
+		layer:SetMaxLines(500) -- Increase max lines
+		layer:SetInsertMode("TOP") -- Add new lines at the top
 		layer.showItemTooltip = true
 		layer:Show()
 		layer:SetScript("OnHyperlinkEnter", function(...) Reputable:OnHyperlinkEnter(...) end )
