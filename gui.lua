@@ -99,24 +99,21 @@ function Reputable:loadHTML( pageName )
 		plainText = plainText:gsub("<br>", "\n")
 		plainText = plainText:gsub("<[^>]+>", "")
 		
-		-- Add each line separately
-		-- Since InsertMode is TOP, we need to add lines in REVERSE order
-		-- so they appear in the correct order (first line at top)
+		-- Add each line in normal order
 		local lineCount = 0
-		local lines = {}
 		for line in plainText:gmatch("[^\n]+") do
 			if line and line:match("%S") then
-				table.insert(lines, line)
+				Reputable.gui.html_main:AddMessage(line)
+				lineCount = lineCount + 1
 			end
 		end
 		
-		-- Add in reverse order
-		for i = #lines, 1, -1 do
-			Reputable.gui.html_main:AddMessage(lines[i])
-			lineCount = lineCount + 1
-		end
-		
 		print("Reputable: Displayed", lineCount, "lines")
+		
+		-- Scroll the parent scroll frame to top so content is visible
+		if Reputable.gui.scrollFrameMain then
+			Reputable.gui.scrollFrameMain:SetVerticalScroll(0)
+		end
 		
 		-- Force frames to update/show
 		Reputable.gui.html_main:Show()
@@ -1069,12 +1066,11 @@ local function createGUI( page )
 		layer:SetPoint( "LEFT", Reputable.gui.main, "LEFT", layerData.margin[1], 0 );
 		layer:SetPoint( "RIGHT", Reputable.gui.main, "RIGHT", -layerData.margin[2], 0 );
 		layer:SetPoint( "TOP", Reputable.gui.main, "TOP" );
-		-- Note: ScrollingMessageFrame displays text differently than SimpleHTML
 		layer:SetFontObject(GameFontNormalSmall)
 		layer:SetJustifyH("LEFT")
 		layer:SetFading(false)
 		layer:SetMaxLines(500)
-		layer:SetInsertMode("TOP") -- TOP mode was working
+		-- Use BOTTOM (default) - messages added in order, latest at bottom
 		layer.showItemTooltip = true
 		layer:Show()
 		layer:SetScript("OnHyperlinkEnter", function(...) Reputable:OnHyperlinkEnter(...) end )
