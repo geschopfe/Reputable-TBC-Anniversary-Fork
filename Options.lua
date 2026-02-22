@@ -1,10 +1,41 @@
-local addonName,addon=...
+
+local addonName, addon = ...
+
+-- Compatibility: Interface Options vs. Settings (TBC Anniversary / newer clients)
+local function AddCategoryCompat(panel)
+    if type(InterfaceOptions_AddCategory) == "function" then
+        InterfaceOptions_AddCategory(panel)
+        return
+    end
+    if type(InterfaceOptionsFrame_AddCategory) == "function" then
+        InterfaceOptionsFrame_AddCategory(panel)
+        return
+    end
+    if Settings and type(Settings.RegisterCanvasLayoutCategory) == "function" and type(Settings.RegisterAddOnCategory) == "function" then
+        local name = panel.name or addonName or "Addon"
+        local category = Settings.RegisterCanvasLayoutCategory(panel, name)
+        Settings.RegisterAddOnCategory(category)
+        panel.__settingsCategoryID = (category and ((category.GetID and category:GetID()) or category.ID or category.id))
+        -- Expose for other files (e.g. minimap right-click "Options")
+        addon.settingsCategoryID = (category and ((category.GetID and category:GetID()) or category.ID or category.id))
+        return
+    end
+    -- If no API is available, do nothing (avoid hard error).
+end
 local config = addon.a
 
--- Compatibility wrapper for GetAddOnMetadata (renamed to C_AddOns.GetAddOnMetadata in newer versions)
-local GetAddOnMetadata = GetAddOnMetadata or (C_AddOns and C_AddOns.GetAddOnMetadata)
-local version = GetAddOnMetadata(addonName, "Version") or 9999;
-local author = GetAddOnMetadata(addonName, "Author") or "";
+local function GetAddOnMetadataCompat(name, field)
+	if C_AddOns and C_AddOns.GetAddOnMetadata then
+		return C_AddOns.GetAddOnMetadata(name, field)
+	end
+	if GetAddOnMetadata then
+		return GetAddOnMetadata(name, field)
+	end
+	return nil
+end
+
+local version = GetAddOnMetadataCompat(addonName, "Version") or 9999;
+local author = GetAddOnMetadataCompat(addonName, "Author") or "";
 
 local server = GetRealmName()
 local optionsPanel
@@ -28,7 +59,7 @@ end
 local function createSubTitle( o, name, text )
 	y = y - 20
 	--local o = optionsPanel.scrollChild
-	o[ "subtitle_" .. name ] = o:CreateFontString(nil, "ARTWORK", "GameFontWhite" )
+	o[ "subtitle_" .. name ] = o:CreateFontString(nil, "OVERLAY", "GameFontWhite")
 	o[ "subtitle_" .. name ]:SetText( text )
 	o[ "subtitle_" .. name ]:SetPoint("TOPLEFT", 20, y )
 	y = y - 20
@@ -39,15 +70,15 @@ local function buildOptions()
 		loaded = true
 		local oc = optionsPanel
 		
-		oc.title = oc:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge" )
+		oc.title = oc:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 		oc.title:SetText(addonName )
 		oc.title:SetPoint("TOPLEFT",10,-10)
 		
-		oc.author = oc:CreateFontString(nil, "ARTWORK", "GameFontDisable" )
+		oc.author = oc:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 		oc.author:SetText( string.gsub( PETITION_CREATOR, "%%s", author ) )
 		oc.author:SetPoint("LEFT", oc.title, "RIGHT", 10, 0)
 		
-		oc.version = oc:CreateFontString(nil, "ARTWORK", "GameFontDisable" )
+		oc.version = oc:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 		oc.version:SetText( GAME_VERSION_LABEL .. ": " .. version )
 		oc.version:SetPoint("TOPRIGHT",-10,-10)
 		
@@ -60,11 +91,11 @@ local function buildOptions()
 
 		oc.scrollChild = CreateFrame( "Frame", "$parent_ScrollChild", oc.scrollFrame );
 		oc.scrollChild:SetWidth( oc.scrollFrame:GetWidth() );
-		oc.scrollChild:SetHeight( 800 ); -- Set explicit height for content
+		oc.scrollChild:SetAllPoints( oc.scrollFrame );
 		oc.scrollFrame:SetScrollChild( oc.scrollChild );
 		
 		local o = oc.scrollChild
-		
+				
 		createSubTitle( o, "general", GENERAL_LABEL .. ":" )
 		addCheckButton( "mmShow", "Show Reputable's MiniMap icon", "", Reputable_Data.global, "mmShow", function() config:toggleMiniMap() end )
 		addCheckButton( "ldbAuto", "Automatically watch last faction change", "For LDB and Blizzards Reputation Bar", Reputable_Data.global, "ldbAuto" )
@@ -94,25 +125,25 @@ local function buildOptions()
 		local chatframe = Reputable_Data.global.cframeOutputNum
 		o.dropDown = CreateFrame("FRAME", "ReputableCFrameDD", o, "UIDropDownMenuTemplate")
 		o.dropDown:SetPoint("TOPLEFT", 17, y - 10);
-		o.dropDown.text = o:CreateFontString(nil, "ARTWORK", "GameFontNormal" )
+		o.dropDown.text = o:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		o.dropDown.text:SetPoint("LEFT", o.dropDown, "RIGHT", -10, 3);
 		o.dropDown.text:SetText("Output chatframe");
 		UIDropDownMenu_SetWidth(o.dropDown, 200)
-		UIDropDownMenu_SetText(o.dropDown, "ChatFrame".. chatframe .. " (" .. getglobal("ChatFrame".. chatframe).name .. ")")
+		UIDropDownMenu_SetText(o.dropDown, "ChatFrame".. chatframe .. " (" .. ((_G["ChatFrame".. chatframe] and _G["ChatFrame".. chatframe].name) or "") .. ")")
 
 		UIDropDownMenu_Initialize(o.dropDown, function(self, level, menuList)
 			local info = UIDropDownMenu_CreateInfo()
 			info.func = self.SetValue
 			for i = 1, NUM_CHAT_WINDOWS do
-				info.text, info.arg1, info.checked = "Chatframe".. i .. " (" .. getglobal("ChatFrame"..i).name .. ")", i, i == chatframe
+				info.text, info.arg1, info.checked = "Chatframe".. i .. " (" .. ((_G["ChatFrame".. i] and _G["ChatFrame".. i].name) or "") .. ")", i, i == chatframe
 				UIDropDownMenu_AddButton(info)	
 			end
 		end)
 		function o.dropDown:SetValue(newValue)
 			chatframe = newValue
-			UIDropDownMenu_SetText(o.dropDown, "ChatFrame".. chatframe .. " (" .. getglobal("ChatFrame".. chatframe).name .. ")")
+			UIDropDownMenu_SetText(o.dropDown, "ChatFrame".. chatframe .. " (" .. ((_G["ChatFrame".. chatframe] and _G["ChatFrame".. chatframe].name) or "") .. ")")
 			Reputable_Data.global.cframeOutputNum = chatframe
-			getglobal("ChatFrame".. chatframe):AddMessage("Reputable will output to this ChatFrame",0.5,0.5,1)
+			if _G["ChatFrame".. chatframe] then _G["ChatFrame".. chatframe]:AddMessage("Reputable will output to this ChatFrame",0.5,0.5,1) end
 		end
 		y = y - 40
 		
@@ -147,19 +178,12 @@ end
 function config:initOptions()
 	optionsPanel = CreateFrame("FRAME")
 	optionsPanel.name = addonName
-	optionsPanel.refresh = function( self ) 
-		buildOptions() 
-	end
-	
-	-- Build options immediately for new API
-	buildOptions()
-	
-	-- Compatibility with both old and new interface options API
-	if InterfaceOptions_AddCategory then
-		InterfaceOptions_AddCategory(optionsPanel)
-	elseif Settings and Settings.RegisterCanvasLayoutCategory then
-		local category = Settings.RegisterCanvasLayoutCategory(optionsPanel, addonName)
-		category.ID = addonName
-		Settings.RegisterAddOnCategory(category)
-	end
+	-- Different clients call different callbacks when opening addon options.
+	-- * Interface Options: refresh is used.
+	-- * Settings (canvas categories): OnShow is the reliable hook.
+	optionsPanel.refresh = function( self ) buildOptions() end
+	optionsPanel:SetScript("OnShow", function() buildOptions() end)
+	-- Expose panel for other files (e.g. to open settings from minimap)
+	addon.optionsPanel = optionsPanel
+	AddCategoryCompat(optionsPanel)
 end

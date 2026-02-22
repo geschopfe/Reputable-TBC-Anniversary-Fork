@@ -23,11 +23,22 @@ Reputable.race = UnitRace("player")
 local foundFactions = 0
 local rewardItemCache = { list = { } }
 local waitingForData = {}
+-- Table of pending HTML link builds waiting on item info (newer clients may fire GET_ITEM_INFO_RECEIVED early)
+Reputable.waitingForItemHTML = Reputable.waitingForItemHTML or {}
 local initiated = false;
 
--- Compatibility wrapper for GetAddOnMetadata (renamed to C_AddOns.GetAddOnMetadata in newer versions)
-local GetAddOnMetadata = GetAddOnMetadata or (C_AddOns and C_AddOns.GetAddOnMetadata)
-local version = GetAddOnMetadata(addonName, "Version") or 9999;
+-- Newer clients moved a lot of AddOn metadata APIs under C_AddOns.
+local function GetAddOnMetadataCompat(name, field)
+	if C_AddOns and C_AddOns.GetAddOnMetadata then
+		return C_AddOns.GetAddOnMetadata(name, field)
+	end
+	if GetAddOnMetadata then
+		return GetAddOnMetadata(name, field)
+	end
+	return nil
+end
+
+local version = GetAddOnMetadataCompat(addonName, "Version") or 9999;
 
 Reputable.debug = function ( text, ... )
 	if text == nil then return Reputable_Data.global.debug end
@@ -36,6 +47,37 @@ Reputable.debug = function ( text, ... )
 	end
 end
 local debug = Reputable.debug
+
+-- Safely register events across Classic/TBC variants. Some newer clients hard-error
+-- when registering unknown events.
+local function SafeRegisterEvent(frame, eventName)
+	if not frame or type(eventName) ~= "string" or eventName == "" then return false end
+	local ok = pcall(frame.RegisterEvent, frame, eventName)
+	return ok
+end
+
+local function RegisterEventCompat(frame, preferred, fallback)
+	if preferred and SafeRegisterEvent(frame, preferred) then return preferred end
+	if fallback and SafeRegisterEvent(frame, fallback) then return fallback end
+	return nil
+end
+
+-- Quest title lookup API differs slightly between client versions.
+local function GetQuestTitleCompat(questID)
+	if C_QuestLog then
+		if C_QuestLog.GetTitleForQuestID then
+			return C_QuestLog.GetTitleForQuestID(questID)
+		end
+		if C_QuestLog.GetQuestInfo then
+			local info = C_QuestLog.GetQuestInfo(questID)
+			if type(info) == "table" then
+				return info.title or info.name
+			end
+			return info
+		end
+	end
+	return nil
+end
 
 local showRewardTooltip = {	
 	GameTooltip = CreateFrame("GameTooltip", "showRewardTooltip1", GameTooltip, "GameTooltipTemplate"),
@@ -52,7 +94,7 @@ Reputable.iconFrame:SetSize(32,32)
 Reputable.iconFrame:Hide()
 Reputable.iconFrame.texture = Reputable.iconFrame:CreateTexture()
 Reputable.iconFrame.texture:SetAllPoints()
-Reputable.iconFrame.heroic = Reputable.iconFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge" )
+Reputable.iconFrame.heroic = Reputable.iconFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 --Reputable.iconFrame.heroic:SetText("|TInterface\\LFGFrame\\UI-LFG-ICON-HEROIC:16:16:-2:8|t")--:0:0:32:32:0:0:0:0|t")
 Reputable.iconFrame.heroic:SetText("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:8:8:-4:12|t")--:0:0:32:32:0:0:0:0|t")
 Reputable.iconFrame.heroic:SetPoint("TOPLEFT",0,-5)
@@ -728,7 +770,7 @@ function Reputable:getQuestStatus( questID, recheck )
 		
 		if not Reputable.extraQuestInfo[ questID ].localizedName then
 			Reputable.extraQuestInfo[ questID ].localizedName = true
-			local name = C_QuestLog.GetQuestInfo(questID)
+			local name = GetQuestTitleCompat(questID)
 			--debug( questID, name )
 			if name and Reputable.questInfo[ questID ] then
 				Reputable.questInfo[ questID ][1] = name
@@ -740,6 +782,7 @@ function Reputable:getQuestStatus( questID, recheck )
 end
 
 Reputable:SetScript("OnEvent", function (self, event, ...)
+	Reputable.waitingForItemHTML = Reputable.waitingForItemHTML or {}
 	--if event ~= "GET_ITEM_INFO_RECEIVED" then print( event, ... ) end
 	--if event == "QUEST_LOG_UPDATE" and Reputable.initiated then
 	if event == "PLAYER_LOGIN" then
@@ -837,7 +880,7 @@ Reputable:SetScript("OnEvent", function (self, event, ...)
 			end
 		elseif event == "ITEM_PUSH" then
 			Reputable:guiUpdate( true )
-		elseif event == "LEARNED_SPELL_IN_TAB" then
+		elseif event == "LEARNED_SPELL_IN_TAB" or event == "LEARNED_SPELL_IN_SKILL_LINE" then
 			local spellID = ...
 			if Reputable_Data[Reputable.profileKey].classbooks[ spellID ] == false then Reputable_Data[Reputable.profileKey].classbooks[ spellID ] = true end
 		elseif event == "PLAYER_LEAVING_WORLD" then
@@ -847,8 +890,16 @@ Reputable:SetScript("OnEvent", function (self, event, ...)
 		elseif event == "UPDATE_FACTION" then
 			Reputable:getAllFactions()
 		elseif event == "QUEST_ACCEPTED" then
-			local questIndex = ...
-			local _,_,_,_,_,_,_,questID = GetQuestLogTitle(questIndex)
+			-- Newer clients pass (questLogIndex, questID). Older clients only passed (questLogIndex).
+			local questIndex, questID = ...
+			if not questID and questIndex then
+				if C_QuestLog and C_QuestLog.GetInfo then
+					local info = C_QuestLog.GetInfo(questIndex)
+					questID = info and info.questID or nil
+				elseif GetQuestLogTitle then
+					questID = select(8, GetQuestLogTitle(questIndex))
+				end
+			end
 			--debug( questID )
 			--Reputable.lastQuestAccepted = questID
 		--	SendSystemMessage( "reputable_filter:".. string.gsub( ERR_QUEST_ACCEPTED_S, "%%s", questID ) );
@@ -858,23 +909,19 @@ Reputable:SetScript("OnEvent", function (self, event, ...)
 				Reputable:guiUpdate( false, true )
 			end
 		elseif event == "GOSSIP_SHOW" then
-			local guid = UnitGUID("npc")
+			local guid = UnitGUID("npc") or UnitGUID("target")
 			if guid then
 			--	debug( GetGossipAvailableQuests() )
 				local _, _, _, _, _, npcID, _ = strsplit("-",guid);
 				if npcID == "24370" or npcID == "24369" or npcID == "24393" or npcID == "15351" or npcID == "15350" then
-					-- GetGossipAvailableQuests replaced with C_GossipInfo.GetAvailableQuests in newer versions
 					local questName
-					if GetGossipAvailableQuests then
-						questName = GetGossipAvailableQuests()
-					elseif C_GossipInfo and C_GossipInfo.GetAvailableQuests then
+					if C_GossipInfo and C_GossipInfo.GetAvailableQuests then
 						local quests = C_GossipInfo.GetAvailableQuests()
-						if quests and quests[1] then
-							questName = quests[1].title or quests[1].name
-						end
+						questName = quests and quests[1] and quests[1].title or nil
+					elseif GetGossipAvailableQuests then
+						questName = GetGossipAvailableQuests()
 					end
-					
-					if questName and Reputable.dailyInfoNames[ questName ] then
+					if Reputable.dailyInfoNames[ questName ] then
 						local resetTime = GetQuestResetTime()
 						local questID = Reputable.dailyInfoNames[ questName ]
 						
@@ -969,9 +1016,7 @@ function Reputable:switchingZones()
 			if type(factionID) == 'table' then factionID = factionID[ playerFaction ] end
 			
 			--debug( Reputable.factionInfo[ factionID ].name )
-			if Reputable.setWatchedFaction then
-				Reputable:setWatchedFaction( factionID )
-			end
+			Reputable:setWatchedFaction( factionID )
 		end
 	end
 end
@@ -1135,9 +1180,7 @@ function Reputable:initiate()
 			Reputable:addonMessage()
 		end )
 		Reputable:initOptions()
-		if Reputable.initMiniMap then
-			Reputable:initMiniMap()
-		end
+		Reputable:initMiniMap()
 		for k,v in pairs( Reputable.instance ) do
 			if v.mapID then
 			--	local mapName = C_Map.GetAreaInfo( v.mapID )
@@ -1205,7 +1248,7 @@ function Reputable:resetDailies( check )
 		local needDailyLocalizedNames = false
 		for questID, data in pairs( Reputable.dailyInfo ) do
 			if not data.name then
-				local name = C_QuestLog.GetQuestInfo(questID)
+				local name = GetQuestTitleCompat(questID)
 				if name then
 					Reputable.dailyInfoNames[name] = questID
 					Reputable.dailyInfo[questID].name = name
@@ -1229,9 +1272,7 @@ function Reputable:resetDailies( check )
 		for questID in pairs ( Reputable.questInfo ) do
 			Reputable:getQuestStatus( questID, true )
 		end
-		if Reputable.guiUpdate then
-			Reputable:guiUpdate()
-		end
+		Reputable:guiUpdate()
 		--[[
 		for dqID in pairs ( Reputable.dailyInfo ) do
 		--	debug( dqID )
@@ -2187,18 +2228,38 @@ function Reputable:insertChatLink( link, text, button )
 	ChatEdit_InsertLink( parseChatLink( link, text, button ) )
 end
 
-if ChatFrame_OnHyperlinkShow then
-	hooksecurefunc("ChatFrame_OnHyperlinkShow", function( self, link, text, button )
+do
+	local function Reputable_HyperlinkHook(a, b, c, d)
+		-- Supports both ChatFrame_OnHyperlinkShow(self, link, text, button)
+		-- and SetItemRef(link, text, button, chatFrame)
+		local link, text, button
+		if type(a) == "table" and type(b) == "string" then
+			link, text, button = b, c, d
+		else
+			link, text, button = a, b, c
+		end
+		if not link then return end
 		if not Reputable.initiated then return end
-		local output = parseChatLink( link, text, button)
+		local output = parseChatLink(link, text, button)
 		if output then
-			local msg = ChatFrame1EditBox:GetText()
-	        if msg then
-				ChatFrame1EditBox:SetText("")
-				ChatEdit_InsertLink(string.gsub(msg, "%|c(.*)%|H" .. link .. ".*%|r", output))
+			local editBox = _G.ChatFrame1EditBox
+			if editBox and editBox.GetText and editBox.SetText then
+				local msg = editBox:GetText()
+				if msg then
+					editBox:SetText("")
+					-- Replace the just-inserted hyperlink with our formatted version
+					ChatEdit_InsertLink(string.gsub(msg, "%|c(.*)%|H" .. link .. ".*%|r", output))
+				end
 			end
-	    end
-	end)
+		end
+	end
+
+	if type(_G.ChatFrame_OnHyperlinkShow) == "function" then
+		hooksecurefunc("ChatFrame_OnHyperlinkShow", Reputable_HyperlinkHook)
+	else
+		-- Some Classic-era clients don't expose ChatFrame_OnHyperlinkShow globally; SetItemRef is stable.
+		hooksecurefunc("SetItemRef", Reputable_HyperlinkHook)
+	end
 end
 
 local oldItemSetHyperlink = ItemRefTooltip.SetHyperlink
@@ -2391,10 +2452,50 @@ local function repBarOnEnter( self, ... )
 	end
 end
 
-if ReputationWatchBar then
-	ReputationWatchBar:HookScript("OnEnter", function(self) createFactionToolTip( self, self.factionID, nil ) end)
-	ReputationWatchBar:HookScript("OnLeave", function(self) GameTooltip:Hide() end)
-end
+	-- TBC Anniversary: the watched reputation bar may not be created yet, and in some builds
+	-- it's managed by StatusTrackingBarManager. Hook lazily and defensively.
+	local function Reputable_GetReputationWatchBar()
+		-- Classic-style global
+		local bar = _G.ReputationWatchBar or _G.ReputationWatchStatusBar
+		if bar then return bar end
+
+		-- StatusTrackingBarManager (retail-style backport)
+		local mgr = _G.StatusTrackingBarManager
+		if mgr then
+			-- Common direct member name
+			if mgr.ReputationBar then return mgr.ReputationBar end
+			-- Scan bar collection if present
+			local bars = mgr.bars
+			if type(bars) == "table" then
+				for _, b in pairs(bars) do
+					if b and b.GetName then
+						local n = b:GetName() or ""
+						if n:find("Reputation", 1, true) then
+							return b
+						end
+					end
+				end
+			end
+		end
+		return nil
+	end
+
+	local function Reputable_HookReputationWatchBar()
+		local bar = Reputable_GetReputationWatchBar()
+		if not bar or bar.__reputable_hooked then return end
+		bar.__reputable_hooked = true
+		bar:HookScript("OnEnter", function(self) createFactionToolTip(self, self.factionID, nil) end)
+		bar:HookScript("OnLeave", function() GameTooltip:Hide() end)
+	end
+
+	-- Try immediately, and also after login/entering world in case the bar is created later.
+	Reputable_HookReputationWatchBar()
+	local repWatchHookFrame = CreateFrame("Frame")
+	repWatchHookFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+	repWatchHookFrame:RegisterEvent("PLAYER_LOGIN")
+	repWatchHookFrame:SetScript("OnEvent", function()
+		Reputable_HookReputationWatchBar()
+	end)
 
 hooksecurefunc("ReputationBar_OnClick", function( self )
 	if IsControlKeyDown() and Reputable.initiated then
@@ -2442,58 +2543,91 @@ hooksecurefunc("ReputationFrame_Update", function()
 end)
 
 
-if MainMenuExpBar then
-	MainMenuExpBar:HookScript("OnEnter", function(self)
+-- XP bar tooltip hook (TBC Anniversary compatibility)
+local function Reputable_GetXPBar()
+	if _G.MainMenuExpBar then return _G.MainMenuExpBar end
+	if _G.PlayerXPBar then return _G.PlayerXPBar end
+	-- Retail/modern-style status tracking containers (some TBC builds use these)
+	local container = _G.MainStatusTrackingBarContainer or _G.SecondaryStatusTrackingBarContainer
+	if container and container.barFrames then
+		for _, bar in ipairs(container.barFrames) do
+			local n = bar.GetName and bar:GetName() or ""
+			if n:find("Exp") or n:find("XP") then return bar end
+		end
+	end
+	local mgr = _G.StatusTrackingBarManager
+	if mgr and mgr.bars then
+		for _, bar in ipairs(mgr.bars) do
+			local n = bar.GetName and bar:GetName() or ""
+			if n:find("Exp") or n:find("XP") then return bar end
+		end
+	end
+	return nil
+end
+
+local function Reputable_HookXPBar()
+	local bar = Reputable_GetXPBar()
+	if not bar or bar.ReputableXPTooltipHooked then return end
+	bar.ReputableXPTooltipHooked = true
+
+	bar:HookScript("OnEnter", function(self)
 		if Reputable_Data and Reputable_Data.global.xpToolTip then
-			ExhaustionTick.timer = nil
+			if _G.ExhaustionTick then ExhaustionTick.timer = nil end
 			GameTooltip:SetOwner(self, "ANCHOR_CURSOR", 0, 20)
 			local currentXP = UnitXP("player")
 			local maxXP = UnitXPMax("player")
 			local rested = GetXPExhaustion() or 0
 			local restedMax = maxXP * 1.5
 			local remainingXP = maxXP - currentXP
-			local eccessRested = 0
-			
-			local restTime = ( 100*(restedMax-rested)/restedMax) / 10 * 3 * 8 * 60 * 60
-			
+
+			local restTime = (100 * (restedMax - rested) / restedMax) / 10 * 3 * 8 * 60 * 60
+
 			if Reputable.level == 68 then
 				if rested > remainingXP + 779700 then
 					rested = remainingXP + 779700
 				end
 				if restedMax > remainingXP + 779700 then
-					restTime = (( 100*(restedMax-rested)/restedMax) - ( 100*( restedMax - (remainingXP + 779700) ) / (restedMax) ) ) / 10 * 3 * 8 * 60 * 60
+					restTime = ((100 * (restedMax - rested) / restedMax) - (100 * (restedMax - (remainingXP + 779700)) / restedMax)) / 10 * 3 * 8 * 60 * 60
 					restedMax = remainingXP + 779700
 				end
 			elseif Reputable.level == 69 then
 				if rested > remainingXP then rested = remainingXP end
-					restTime = (( 100*(restedMax-rested)/restedMax) - ( 100*( restedMax - (remainingXP) ) / (restedMax) ) ) / 10 * 3 * 8 * 60 * 60
+				restTime = ((100 * (restedMax - rested) / restedMax) - (100 * (restedMax - remainingXP) / restedMax)) / 10 * 3 * 8 * 60 * 60
 				if restedMax > remainingXP then restedMax = remainingXP end
 			end
-			
-			local levelPercent = math.floor(10000*currentXP/maxXP) / 100
-			local restedPercent = math.floor(10000*rested/restedMax) / 100
-			local remainingPercent = math.ceil(10000*remainingXP/maxXP) / 100
-			local levelShow = Reputable.level + math.floor(100*currentXP/maxXP)/100
+
+			local levelPercent = math.floor(10000 * currentXP / maxXP) / 100
+			local restedPercent = math.floor(10000 * rested / restedMax) / 100
+			local remainingPercent = math.ceil(10000 * remainingXP / maxXP) / 100
+			local levelShow = Reputable.level + math.floor(100 * currentXP / maxXP) / 100
 			local resting = ""
-			
-			if IsResting() then resting = "|cff4ee44e"..TUTORIAL_TITLE30 .."|r" end
-			GameTooltip:AddDoubleLine( "|cFF8080FF"..COMBAT_XP_GAIN.."|r", "|cFFbbbbbb("..LEVEL.." "..levelShow..")|r" )
-			GameTooltip:AddDoubleLine( " ", resting )
-			GameTooltip:AddDoubleLine( XP, "|cFFFFFFFF"..FormatLargeNumber(currentXP).."/"..FormatLargeNumber(maxXP).."|r (".. levelPercent .."%)" )
-			GameTooltip:AddDoubleLine( TUTORIAL_TITLE26, "|cFFFFFFFF"..FormatLargeNumber(rested).."/"..FormatLargeNumber(restedMax).."|r (".. restedPercent .."%)" )
-			GameTooltip:AddDoubleLine( XP.." "..GARRISON_FOLLOWER_XP_STRING, "|cFFFFFFFF" .. FormatLargeNumber(remainingXP) .. "|r (" .. remainingPercent .. "%)" )
-			if restTime > 0 then GameTooltip:AddDoubleLine( "Time to max rested", SecondsToTime( restTime ) ) end
+
+			if IsResting() then resting = "|cff4ee44e" .. TUTORIAL_TITLE30 .. "|r" end
+			GameTooltip:AddDoubleLine("|cFF8080FF" .. COMBAT_XP_GAIN .. "|r", "|cFFbbbbbb(" .. LEVEL .. " " .. levelShow .. ")|r")
+			GameTooltip:AddDoubleLine(" ", resting)
+			GameTooltip:AddDoubleLine(XP, "|cFFFFFFFF" .. FormatLargeNumber(currentXP) .. "/" .. FormatLargeNumber(maxXP) .. "|r (" .. levelPercent .. "%)")
+			GameTooltip:AddDoubleLine(TUTORIAL_TITLE26, "|cFFFFFFFF" .. FormatLargeNumber(rested) .. "/" .. FormatLargeNumber(restedMax) .. "|r (" .. restedPercent .. "%)")
+			GameTooltip:AddDoubleLine(XP .. " " .. GARRISON_FOLLOWER_XP_STRING, "|cFFFFFFFF" .. FormatLargeNumber(remainingXP) .. "|r (" .. remainingPercent .. "%)")
+			if restTime > 0 then GameTooltip:AddDoubleLine("Time to max rested", SecondsToTime(restTime)) end
 			GameTooltip:Show()
 		end
 	end)
+
+	bar:HookScript("OnLeave", function() GameTooltip:Hide() end)
 end
+
+Reputable_HookXPBar()
+local reputableXPHooker = CreateFrame("Frame")
+reputableXPHooker:RegisterEvent("PLAYER_LOGIN")
+reputableXPHooker:RegisterEvent("PLAYER_ENTERING_WORLD")
+reputableXPHooker:SetScript("OnEvent", Reputable_HookXPBar)
 
 local questRepFrame = CreateFrame( "Frame", "ReputableQuestLogReputationFrame", QuestInfoRewardsFrame );
 questRepFrame:SetPoint( "LEFT", 5, 0 );
 questRepFrame:SetWidth( 100 );
 questRepFrame:SetHeight( 40 );
 questRepFrame:SetPoint( "TOP", QuestInfoRewardsFrame, "BOTTOM", 0, -10 );
-questRepFrame.text = questRepFrame:CreateFontString(nil, "ARTWORK", "QuestFont" )
+questRepFrame.text = questRepFrame:CreateFontString(nil, "OVERLAY", "QuestFont")
 questRepFrame.text:SetPoint("TOPLEFT")
 questRepFrame.text:SetJustifyH("LEFT");
 
@@ -2501,7 +2635,7 @@ local questLogRepFrame = CreateFrame( "Frame", "ReputableQuestLogReputationFrame
 questLogRepFrame:SetPoint( "LEFT", 5, 0 )
 questLogRepFrame:SetWidth( 100 );
 questLogRepFrame:SetHeight( 40 );
-questLogRepFrame.text = questLogRepFrame:CreateFontString(nil, "ARTWORK", "QuestFont" )
+questLogRepFrame.text = questLogRepFrame:CreateFontString(nil, "OVERLAY", "QuestFont")
 questLogRepFrame.text:SetPoint("TOPLEFT")
 questLogRepFrame.text:SetJustifyH("LEFT")
 
@@ -2623,14 +2757,14 @@ function Reputable:getAllFactions( initiate )
 				numFactions = GetNumFactions()
 			end
 				
-			local thisRepBar = getglobal( "ReputationBar" .. factionIndex )
+				local thisRepBar = _G["ReputationBar" .. factionIndex]
 			if thisRepBar then
 				if not thisRepBar.ReputableScriptAdded then
 					thisRepBar:HookScript('OnEnter', repBarOnEnter)
 					thisRepBar:HookScript('OnLeave', function() GameTooltip:Hide() end)
 					thisRepBar.ReputableScriptAdded = true
 					
-					thisRepBar.title = thisRepBar:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge" )
+					thisRepBar.title = thisRepBar:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 					thisRepBar.title:SetPoint("RIGHT",0,0)
 				end
 			end
@@ -2681,8 +2815,8 @@ function Reputable:getAllFactions( initiate )
 							local chatFrameOutput = Reputable_Data.global.cframeOutputNum
 							local testname,_,_,_,_,_,chatFrameVisible,_,chatFrameDocked = GetChatWindowInfo(chatFrameOutput)
 							if not ( chatFrameVisible or chatFrameDocked ) then chatFrameOutput = 1 end
-							local chatframe = getglobal( "ChatFrame" .. chatFrameOutput )
-							chatframe:AddMessage(newmessage,0.5,0.5,1)
+							local chatframe = _G["ChatFrame" .. chatFrameOutput]
+							if chatframe then chatframe:AddMessage(newmessage,0.5,0.5,1) end
 						end
 						
 						if now < lastUpdate.time + 2 then
@@ -2745,7 +2879,10 @@ Reputable:RegisterEvent("MODIFIER_STATE_CHANGED")
 Reputable:RegisterEvent("PLAYER_LEVEL_UP")
 Reputable:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 Reputable:RegisterEvent("QUEST_TURNED_IN")
---Reputable:RegisterEvent("LEARNED_SPELL_IN_TAB")
+-- LEARNED_SPELL_IN_TAB was removed in newer clients; use LEARNED_SPELL_IN_SKILL_LINE when available.
+if not SafeRegisterEvent(Reputable, "LEARNED_SPELL_IN_SKILL_LINE") then
+	SafeRegisterEvent(Reputable, "LEARNED_SPELL_IN_TAB")
+end
 Reputable:RegisterEvent("PLAYER_LEAVING_WORLD")
 Reputable:RegisterEvent("UPDATE_FACTION")
 Reputable:RegisterEvent("ITEM_PUSH")
